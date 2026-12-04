@@ -109,6 +109,7 @@ function evalState(s,me){
   return dist(s,1-me)-dist(s,me)+0.15*(s.p[me].w-s.p[1-me].w);
 }
 
+/* Easy (level 1) / Hard (level 2) */
 function aiChoose(s,level){
   const me=s.turn,acts=actions(s);
   let best=null,bestScore=-Infinity;
@@ -127,6 +128,50 @@ function aiChoose(s,level){
     if(sc>bestScore){bestScore=sc;best=a;}
   }
   return best;
+}
+
+/* Expert (level 3): iterative-deepening alpha-beta, even depths only, beam-limited, time-boxed */
+let lastDepth=0;
+function aiExpert(s,ms){
+  const root=s.turn,deadline=Date.now()+ms;
+  let best=null;
+  const order=(st,K)=>{
+    const me=st.turn;
+    const sc=actions(st).map(a=>{const n=apply(st,a);return {a,n,v:evalState(n,me)+Math.random()*0.01};});
+    sc.sort((x,y)=>y.v-x.v);
+    return sc.slice(0,K);
+  };
+  const search=(st,d,alpha,beta)=>{
+    const w=winner(st);
+    if(w!==-1)return w===root?1000+d:-1000-d;
+    if(d===0)return evalState(st,root);
+    if(Date.now()>deadline)throw new Error('timeout');
+    const max=st.turn===root;
+    let val=max?-Infinity:Infinity;
+    for(const {n} of order(st,d>=2?8:6)){
+      const v=search(n,d-1,alpha,beta);
+      if(max){if(v>val)val=v;if(val>alpha)alpha=val;}
+      else{if(v<val)val=v;if(val<beta)beta=val;}
+      if(beta<=alpha)break;
+    }
+    return val;
+  };
+  for(const depth of [2,4,6]){
+    try{
+      let bv=-Infinity,ba=null,alpha=-Infinity;
+      for(const {a,n} of order(s,14)){
+        const v=search(n,depth-1,alpha,Infinity);
+        if(v>bv){bv=v;ba=a;}
+        if(bv>alpha)alpha=bv;
+      }
+      best=ba;lastDepth=depth;
+      if(Math.abs(bv)>=1000)break;
+    }catch(e){
+      if(e.message!=='timeout')throw e;
+      break;
+    }
+  }
+  return best||aiChoose(s,1);
 }
 
 /* ---------- Monte Carlo win probability ---------- */

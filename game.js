@@ -1,17 +1,31 @@
 /* UI layer. Game logic lives in engine.js */
-const cv=document.getElementById('board'),ctx=cv.getContext('2d');
-const statusEl=document.getElementById('status'),infoEl=document.getElementById('info');
-const wpBar=document.getElementById('wpb'),wpTxt=document.getElementById('wpt');
-const muteBtn=document.getElementById('mute');
+const $=id=>document.getElementById(id);
+const cv=$('board'),ctx=cv.getContext('2d');
+const statusEl=$('status'),infoEl=$('info'),wpBox=$('wpbox'),wpBar=$('wpb'),wpTxt=$('wpt');
+const muteBtn=$('mute'),levelSel=$('level');
 let S=newState(),hover=null,over=false,busy=false;
+let mode='ai',me=0;   // mode: 'ai' | 'net'. me: my player index (host=0, guest=1)
 
-/* ---------- Win probability (Web Worker) ---------- */
-let worker=null,reqId=0;
+/* Board is always drawn so that "me" is the blue pawn at the bottom. Guest view = 180 degree rotation. */
+const rot=()=>mode==='net'&&me===1;
+const vc=(x,y)=>rot()?[8-x,8-y]:[x,y];
+const vw=w=>rot()?{x:7-w.x,y:7-w.y,o:w.o}:w;   // involution: converts both ways
+
+/* ---------- Workers: win probability + Expert AI ---------- */
+let wpWorker=null,aiWorker=null,reqId=0,aiId=0,pendingAi=null;
 try{
-  worker=new Worker('worker.js');
-  worker.onmessage=e=>{if(e.data.id===reqId)showProb(e.data.p,e.data.sims);};
-  worker.onerror=()=>{worker=null;};
-}catch(err){worker=null;}
+  wpWorker=new Worker('worker.js');
+  wpWorker.onmessage=e=>{if(e.data.type==='wp'&&e.data.id===reqId)showProb(e.data.p,e.data.sims);};
+  wpWorker.onerror=()=>{wpWorker=null;};
+  aiWorker=new Worker('worker.js');
+  aiWorker.onmessage=e=>{
+    if(e.data.type==='ai'&&e.data.id===aiId&&pendingAi){const f=pendingAi;pendingAi=null;f(e.data.a);}
+  };
+  aiWorker.onerror=()=>{
+    aiWorker=null;
+    if(pendingAi){const f=pendingAi;pendingAi=null;f(aiExpert(S,500));}
+  };
+}catch(err){wpWorker=null;aiWorker=null;}
 
 function showProb(p,sims){
   wpBar.style.width=(p*100).toFixed(0)+'%';
@@ -20,11 +34,12 @@ function showProb(p,sims){
   wpTxt.textContent='Estimated win chance (you): '+(p*100).toFixed(0)+'% ± '+moe.toFixed(0)+' (95%, '+sims+' Monte Carlo playouts)';
 }
 function updateWinProb(){
+  if(mode!=='ai')return;
   const w=winner(S);
   if(w!==-1){showProb(w===0?1:0,0);return;}
   const id=++reqId;
   wpTxt.textContent='Calculating...';
-  if(worker)worker.postMessage({id,s:S,sims:500});
+  if(wpWorker)wpWorker.postMessage({id,s:S,sims:500});
   else setTimeout(()=>{if(id===reqId)showProb(estimate(S,80),80);},30);
 }
 
@@ -67,7 +82,7 @@ muteBtn.onclick=()=>{
 muteLabel();
 
 /* ---------- Animation ---------- */
-const cc=(x,y)=>[M+x*PITCH+CELL/2,M+y*PITCH+CELL/2];
+const cc=(x,y)=>{const[vx,vy]=vc(x,y);return [M+vx*PITCH+CELL/2,M+vy*PITCH+CELL/2];};
 let pawnPx=S.p.map(p=>cc(p.x,p.y));
 const wallBorn=new Map();
 let winFx=null,raf=0;
@@ -93,7 +108,7 @@ function finishCheck(){
   const w=winner(S);
   if(w===-1)return;
   winFx={t:performance.now(),who:w};
-  setTimeout(()=>sfx(w===0?'win':'lose'),250);
+  setTimeout(()=>sfx(w===me?'win':'lose'),250);
   kick();
 }
 
@@ -111,7 +126,7 @@ function locate(rx,ry){
   return {t:'w',x:ax,y:ay,o:Math.abs(dy)<Math.abs(dx)?'h':'v'};
 }
 
-/* ---------- Drawing ---------- */
+/* ---------- Drawing (walls passed in VIEW coordinates) ---------- */
 function drawWall(w,col,k){
   const s=0.5+0.5*k;
   let x,y,wd,ht;
@@ -127,29 +142,30 @@ function drawWall(w,col,k){
 function draw(){
   const now=performance.now();
   ctx.clearRect(0,0,cv.width,cv.height);
-  const legal=(!over&&S.turn===0)?legalMoves(S,0):[];
+  const myTurn=!over&&!busy&&S.turn===me;
+  const legal=myTurn?legalMoves(S,me):[];
   for(let y=0;y<N;y++)for(let x=0;x<N;x++){
-    ctx.fillStyle=y===0?'#3a4a6a':y===8?'#6a3a3a':'#44444f';
+    ctx.fillStyle=y===0?'rgba(58,74,106,.92)':y===8?'rgba(106,58,58,.92)':'rgba(68,68,79,.88)';
     ctx.fillRect(M+x*PITCH,M+y*PITCH,CELL,CELL);
   }
   const pulse=0.35+0.15*Math.sin(now/200);
   ctx.fillStyle='rgba(120,255,160,'+pulse+')';
-  for(const[x,y]of legal)ctx.fillRect(M+x*PITCH,M+y*PITCH,CELL,CELL);
+  for(const[x,y]of legal){const[vx,vy]=vc(x,y);ctx.fillRect(M+vx*PITCH,M+vy*PITCH,CELL,CELL);}
   for(const w of S.walls){
     const born=wallBorn.get(wkey(w));
     let k=1;
     if(born!==undefined){const t=Math.min(1,(now-born)/250);k=1-Math.pow(1-t,3);}
-    drawWall(w,'#e8b04a',k);
+    drawWall(vw(w),'#e8b04a',k);
   }
-  if(hover&&hover.t==='w'&&!over&&S.turn===0&&S.p[0].w>0){
-    drawWall(hover,wallLegal(S,hover)?'rgba(255,255,255,.6)':'rgba(255,60,60,.6)',1);
+  if(hover&&hover.t==='w'&&myTurn&&S.p[me].w>0){
+    const c=vw(hover);
+    drawWall(hover,wallLegal(S,{x:c.x,y:c.y,o:c.o})?'rgba(255,255,255,.6)':'rgba(255,60,60,.6)',1);
   }
-  const cols=['#4aa3ff','#ff6b6b'];
   S.p.forEach((p,i)=>{
     const[px,py]=pawnPx[i];
     ctx.fillStyle='rgba(0,0,0,.35)';
     ctx.beginPath();ctx.ellipse(px,py+14,16,6,0,0,7);ctx.fill();
-    ctx.fillStyle=cols[i];
+    ctx.fillStyle=i===me?'#4aa3ff':'#ff6b6b';
     ctx.beginPath();ctx.arc(px,py,18,0,7);ctx.fill();
     ctx.strokeStyle='rgba(255,255,255,.7)';ctx.lineWidth=2;ctx.stroke();
   });
@@ -159,58 +175,200 @@ function draw(){
       const[px,py]=pawnPx[winFx.who];
       ctx.save();
       ctx.globalAlpha=1-age/1500;
-      ctx.strokeStyle=winFx.who===0?'#4aa3ff':'#ff6b6b';
+      ctx.strokeStyle=winFx.who===me?'#4aa3ff':'#ff6b6b';
       ctx.lineWidth=4;
       ctx.beginPath();ctx.arc(px,py,18+age/1500*70,0,7);ctx.stroke();
       ctx.restore();
     }
   }
   const w=winner(S);
-  statusEl.textContent=w===0?'You win! 你贏了':w===1?'AI wins 電腦贏了':S.turn===0?'Your turn 你的回合':'AI thinking...';
-  infoEl.textContent='Walls left: You '+S.p[0].w+' | AI '+S.p[1].w+'  ·  Shortest path: You '+dist(S,0)+' | AI '+dist(S,1);
+  statusEl.textContent=w===me?'You win! 你贏了'
+    :w!==-1?(mode==='net'?'Opponent wins 對手贏了':'AI wins 電腦贏了')
+    :S.turn===me?'Your turn 你的回合'
+    :(mode==='net'?"Opponent's turn 等待對手":'AI thinking...');
+  infoEl.textContent='Walls left: You '+S.p[me].w+' | '+(mode==='net'?'Opponent ':'AI ')+S.p[1-me].w+'  ·  Shortest path: You '+dist(S,me)+' | '+dist(S,1-me);
 }
 
 /* ---------- Game flow ---------- */
+function doAction(a){
+  S=apply(S,a);
+  if(a.t==='w')noteWall(a);
+  sfx(a.t==='w'?'wall':'move');
+  over=winner(S)!==-1;
+  kick();
+  if(over)finishCheck();
+}
+function resetGame(){
+  S=newState();over=false;busy=false;hover=null;
+  aiId++;pendingAi=null;
+  pawnPx=S.p.map(p=>cc(p.x,p.y));
+  wallBorn.clear();winFx=null;
+  kick();updateWinProb();
+}
 function aiTurn(){
-  if(over)return;
+  if(over||mode!=='ai')return;
   busy=true;kick();
-  setTimeout(()=>{
-    const lv=+document.getElementById('level').value;
-    const a=aiChoose(S,lv);
-    if(a){
-      S=apply(S,a);
-      if(a.t==='w')noteWall(a);
-      sfx(a.t==='w'?'wall':'move');
-    }
-    over=winner(S)!==-1;busy=false;
-    kick();finishCheck();
+  const id=++aiId,lv=+levelSel.value;
+  const commit=a=>{
+    if(id!==aiId)return;
+    busy=false;
+    if(a)doAction(a);
     updateWinProb();
-  },250);
+  };
+  if(lv===3&&aiWorker){
+    pendingAi=commit;
+    aiWorker.postMessage({type:'ai',id,s:S,ms:800});
+  }else{
+    setTimeout(()=>{
+      if(id!==aiId)return;
+      commit(lv===3?aiExpert(S,500):aiChoose(S,lv));
+    },250);
+  }
 }
 
 cv.addEventListener('mousemove',e=>{const[x,y]=pos(e);hover=locate(x,y);if(!raf)draw();});
 cv.addEventListener('mouseleave',()=>{hover=null;if(!raf)draw();});
 cv.addEventListener('click',e=>{
   audio();
-  if(over||busy||S.turn!==0)return;
-  const[x,y]=pos(e),a=locate(x,y);
-  if(a.t==='m'){
-    if(!legalMoves(S,0).some(m=>m[0]===a.x&&m[1]===a.y)){sfx('bad');return;}
+  if(over||busy||S.turn!==me)return;
+  const[x,y]=pos(e),v=locate(x,y);
+  let a;
+  if(v.t==='m'){
+    const[cx,cy]=vc(v.x,v.y);
+    a={t:'m',x:cx,y:cy};
+    if(!legalMoves(S,me).some(m=>m[0]===cx&&m[1]===cy)){sfx('bad');return;}
   }else{
-    if(S.p[0].w<=0||!wallLegal(S,a)){sfx('bad');hover=a;draw();return;}
+    const w=vw(v);
+    a={t:'w',x:w.x,y:w.y,o:w.o};
+    if(S.p[me].w<=0||!wallLegal(S,a)){sfx('bad');hover=v;draw();return;}
   }
-  S=apply(S,a);
-  if(a.t==='w')noteWall(a);
-  sfx(a.t==='w'?'wall':'move');
-  over=winner(S)!==-1;
-  kick();
-  if(over){finishCheck();updateWinProb();}else aiTurn();
+  doAction(a);
+  if(mode==='net')sendNet(a);
+  else if(over)updateWinProb();
+  else aiTurn();
 });
-document.getElementById('restart').onclick=()=>{
-  S=newState();over=false;busy=false;
-  pawnPx=S.p.map(p=>cc(p.x,p.y));
-  wallBorn.clear();winFx=null;
-  kick();updateWinProb();
+$('restart').onclick=()=>{
+  resetGame();
+  if(mode==='net')sendRaw({t:'restart'});
 };
+
+/* ---------- Online play: WebRTC peer-to-peer, manual code exchange (no server) ---------- */
+const ICE={iceServers:[{urls:'stun:stun.l.google.com:19302'}]};
+let pc=null,dc=null,role=null;
+const netStatus=$('netstatus'),localCode=$('localcode'),remoteCode=$('remotecode');
+const setNet=t=>{netStatus.textContent=t;};
+const enc=d=>btoa(JSON.stringify({type:d.type,sdp:d.sdp}));
+const dec=t=>JSON.parse(atob(t.trim()));
+function waitIce(conn){
+  return new Promise(res=>{
+    if(conn.iceGatheringState==='complete')return res();
+    const done=()=>{
+      if(conn.iceGatheringState==='complete'){conn.removeEventListener('icegatheringstatechange',done);res();}
+    };
+    conn.addEventListener('icegatheringstatechange',done);
+    setTimeout(res,5000);
+  });
+}
+function closeNet(){
+  try{if(dc)dc.close();}catch(e){}
+  try{if(pc)pc.close();}catch(e){}
+  dc=null;pc=null;
+}
+function sendRaw(m){if(dc&&dc.readyState==='open')dc.send(JSON.stringify(m));}
+function sendNet(a){sendRaw({t:a.t,x:a.x,y:a.y,o:a.o});}
+function bindChannel(ch){
+  dc=ch;
+  ch.onopen=()=>startNet();
+  ch.onclose=()=>{if(mode==='net')setNet('Opponent disconnected 對手已離線. Press "Back to AI" to play the computer.');};
+  ch.onmessage=ev=>{try{onNetMsg(JSON.parse(ev.data));}catch(e){}};
+}
+function startNet(){
+  mode='net';me=role==='host'?0:1;
+  levelSel.disabled=true;wpBox.style.display='none';
+  resetGame();
+  setNet('Connected 已連線! Host (blue, moves first) / Guest (board rotated so you are always at the bottom).');
+}
+function leaveNet(){
+  closeNet();
+  mode='ai';me=0;role=null;
+  levelSel.disabled=false;wpBox.style.display='';
+  localCode.value='';remoteCode.value='';
+  setNet('');
+  resetGame();
+}
+function onNetMsg(m){
+  if(m.t==='restart'){resetGame();return;}
+  if(mode!=='net'||over||S.turn===me)return;
+  const i=S.turn;
+  let a=null;
+  if(m.t==='m'&&Number.isInteger(m.x)&&Number.isInteger(m.y)&&legalMoves(S,i).some(v=>v[0]===m.x&&v[1]===m.y)){
+    a={t:'m',x:m.x,y:m.y};
+  }else if(m.t==='w'&&Number.isInteger(m.x)&&Number.isInteger(m.y)&&(m.o==='h'||m.o==='v')&&S.p[i].w>0){
+    const w={x:m.x,y:m.y,o:m.o};
+    if(wallLegal(S,w))a={t:'w',...w};
+  }
+  if(a)doAction(a);
+}
+async function hostGame(){
+  try{
+    closeNet();role='host';
+    pc=new RTCPeerConnection(ICE);
+    bindChannel(pc.createDataChannel('game'));
+    await pc.setLocalDescription(await pc.createOffer());
+    await waitIce(pc);
+    localCode.value=enc(pc.localDescription);
+    setNet('1) Send the code above to your friend. 3) When they send a reply code, paste it in the lower box and press Connect.');
+  }catch(e){setNet('Error: '+e.message);}
+}
+async function joinGame(){
+  try{
+    const offer=dec(remoteCode.value);
+    closeNet();role='guest';
+    pc=new RTCPeerConnection(ICE);
+    pc.ondatachannel=e=>bindChannel(e.channel);
+    await pc.setRemoteDescription(offer);
+    await pc.setLocalDescription(await pc.createAnswer());
+    await waitIce(pc);
+    localCode.value=enc(pc.localDescription);
+    setNet('2) Send the reply code above back to the host. The game starts automatically once the host presses Connect.');
+  }catch(e){setNet('Error: '+e.message);}
+}
+async function connectHost(){
+  try{
+    if(!pc||role!=='host'){setNet('Press Host first.');return;}
+    await pc.setRemoteDescription(dec(remoteCode.value));
+    setNet('Connecting... 連線中');
+  }catch(e){setNet('Error: '+e.message);}
+}
+$('hostbtn').onclick=hostGame;
+$('joinbtn').onclick=joinGame;
+$('connectbtn').onclick=connectHost;
+$('leavebtn').onclick=leaveNet;
+
+/* ---------- Custom background (image or video, stays on this device) ---------- */
+const bgInput=$('bgfile'),bgVideo=$('bgvideo');
+let bgUrl=null;
+function clearBg(){
+  if(bgUrl){URL.revokeObjectURL(bgUrl);bgUrl=null;}
+  document.body.style.backgroundImage='';
+  try{bgVideo.pause();}catch(e){}
+  bgVideo.removeAttribute('src');
+  bgVideo.style.display='none';
+  document.body.classList.remove('hasbg');
+}
+bgInput.onchange=()=>{
+  const f=bgInput.files&&bgInput.files[0];
+  if(!f)return;
+  if(f.size>200*1024*1024){alert('File too large (max 200 MB) 檔案太大');bgInput.value='';return;}
+  const isImg=f.type.startsWith('image/'),isVid=f.type.startsWith('video/');
+  if(!isImg&&!isVid){alert('Please choose an image or a video 請選擇圖片或影片');bgInput.value='';return;}
+  clearBg();
+  bgUrl=URL.createObjectURL(f);
+  if(isImg)document.body.style.backgroundImage='url("'+bgUrl+'")';
+  else{bgVideo.src=bgUrl;bgVideo.style.display='block';const p=bgVideo.play();if(p&&p.catch)p.catch(()=>{});}
+  document.body.classList.add('hasbg');
+};
+$('bgreset').onclick=()=>{clearBg();bgInput.value='';};
+
 draw();
 updateWinProb();

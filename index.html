@@ -7,18 +7,33 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<video id="bgvideo" muted loop playsinline autoplay></video>
 <h1>Barricade</h1>
 <div id="bar">
 <span id="status"></span>
-<label>AI <select id="level"><option value="1">Easy</option><option value="2" selected>Hard</option></select></label>
+<label>AI <select id="level"><option value="1">Easy</option><option value="2" selected>Hard</option><option value="3">Expert</option></select></label>
 <button id="restart">Restart</button>
 <button id="mute">Sound: ON</button>
+<label class="file">Background <input type="file" id="bgfile" accept="image/*,video/*"></label>
+<button id="bgreset">Reset BG</button>
 </div>
-<div id="wp"><div id="wpb"></div></div>
-<div id="wpt"></div>
+<div id="wpbox"><div id="wp"><div id="wpb"></div></div>
+<div id="wpt"></div></div>
 <canvas id="board" width="550" height="550"></canvas>
 <p id="info"></p>
-<p class="hint">Click a highlighted cell to move. Hover over the gap between cells to preview a wall, then click to place it. Reach the opposite row first. 你是藍色(下方),向上走。 The bar shows your estimated win chance (Monte Carlo playouts, not an exact value).</p>
+<details id="netpanel">
+<summary>Online 2-player 網路對戰 (peer-to-peer, no server)</summary>
+<ol>
+<li>Host: press <b>Host</b>, copy the code and send it to your friend.</li>
+<li>Friend: paste that code in the lower box, press <b>Join</b>, copy the reply code back to the host.</li>
+<li>Host: paste the reply in the lower box and press <b>Connect</b>.</li>
+</ol>
+<textarea id="localcode" readonly placeholder="Your code appears here (click to select all)" onclick="this.select()"></textarea>
+<textarea id="remotecode" placeholder="Paste the other player's code here"></textarea>
+<div class="row"><button id="hostbtn">Host</button><button id="joinbtn">Join</button><button id="connectbtn">Connect</button><button id="leavebtn">Back to AI</button></div>
+<div id="netstatus"></div>
+</details>
+<p class="hint">Click a highlighted cell to move. Hover over the gap between cells to preview a wall, then click to place it. Reach the opposite row first. 你是藍色(下方),向上走。 The bar shows your estimated win chance (Monte Carlo playouts, not an exact value). Background files stay on your device and are not uploaded.</p>
 <script src="engine.js"></script>
 <script src="game.js"></script>
 </body>
