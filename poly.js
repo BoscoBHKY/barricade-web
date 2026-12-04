@@ -1,13 +1,14 @@
-/* Polygon Barricade UI (uses polyengine.js): n-gon boards with n players */
+/* Polygon Barricade UI (uses polyengine.js): n-gon boards, n players, any mix of humans and bots */
 const $=id=>document.getElementById(id);
 const cv=$('pboard'),ctx=cv.getContext('2d');
 const COLS=['#4aa3ff','#ff6b6b','#5fd38d','#ffcf4a','#c58bff','#ff9ad5'];
 const NAMES=['Blue 藍','Red 紅','Green 綠','Yellow 黃','Purple 紫','Pink 粉'];
 const statusEl=$('pstatus'),infoEl=$('pinfo'),noteEl=$('pnote');
 let G=null,S=null,SZ=32,OX=280,OY=260;
-let over=false,busy=false,hover=null,tok=0,raf=0,winFx=null,hotseat=false,aiLevel=2,pawnPx=[];
-const isHuman=i=>hotseat||i===0;
+let over=false,busy=false,hover=null,tok=0,raf=0,winFx=null,humans=1,aiLevel=2,pawnPx=[],lastFin=0;
+const isHuman=i=>i<humans;
 const px=(q,r)=>{const p=pxu(q,r);return [OX+SZ*p[0],OY+SZ*p[1]];};
+const tag=i=>'P'+(i+1)+' ('+NAMES[i]+(isHuman(i)?', human':', bot')+')';
 
 /* ---------- sound ---------- */
 let actx=null,muted=false;
@@ -93,6 +94,12 @@ function drawEdges(edges,col,w){
   for(const e of edges){const [x1,y1,x2,y2]=edgeSeg(e);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
   ctx.restore();
 }
+function resultText(){
+  const r=G.ranking(S),parts=[];
+  r.finished.forEach((i,k)=>parts.push('#'+(k+1)+' '+tag(i)));
+  r.rest.forEach((x,k)=>parts.push('#'+(r.finished.length+k+1)+' '+tag(x.i)+' (not finished, '+x.d+' steps left)'));
+  return 'Game over 遊戲結束 — '+parts.join(' | ');
+}
 function draw(){
   const now=performance.now();
   ctx.clearRect(0,0,cv.width,cv.height);
@@ -101,7 +108,7 @@ function draw(){
   for(const [q,r] of G.cells){
     const [x,y]=px(q,r);
     hexPath(x,y,SZ-1);ctx.fillStyle='rgba(68,68,79,.9)';ctx.fill();
-    G.goals.forEach((g,i)=>{if(g.has(pck(q,r))){hexPath(x,y,SZ-1);ctx.fillStyle=COLS[i]+'33';ctx.fill();}});
+    G.goals.forEach((g,i)=>{if(!S.p[i].done&&g.has(pck(q,r))){hexPath(x,y,SZ-1);ctx.fillStyle=COLS[i]+'33';ctx.fill();}});
     if(legal.has(pck(q,r))){hexPath(x,y,SZ-1);ctx.fillStyle='rgba(120,255,160,'+(0.35+0.15*Math.sin(now/200))+')';ctx.fill();}
     hexPath(x,y,SZ-1);ctx.strokeStyle='rgba(255,255,255,.12)';ctx.lineWidth=1;ctx.stroke();
   }
@@ -112,11 +119,12 @@ function draw(){
   }
   const R=SZ*0.47;
   S.p.forEach((p,i)=>{
+    if(p.done)return;
     const [x,y]=pawnPx[i]||px(p.q,p.r);
     ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(x,y+R*0.65,R*0.85,R*0.33,0,0,7);ctx.fill();
     ctx.fillStyle=COLS[i];ctx.beginPath();ctx.arc(x,y,R,0,7);ctx.fill();
     ctx.strokeStyle=i===S.turn&&!over?'#fff':'rgba(255,255,255,.5)';ctx.lineWidth=i===S.turn&&!over?3:2;ctx.stroke();
-    ctx.fillStyle='#111';ctx.font='bold 13px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(String(i+1),x,y+1);
+    ctx.fillStyle='#111';ctx.font='bold 13px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText((isHuman(i)?'':'⚙')+String(i+1),x,y+1);
   });
   if(winFx){
     const age=now-winFx.t;
@@ -126,11 +134,12 @@ function draw(){
       ctx.beginPath();ctx.arc(x,y,R+age/1500*70,0,7);ctx.stroke();ctx.restore();
     }
   }
-  const w=G.winner(S);
-  statusEl.textContent=w!==-1?('Player '+(w+1)+' ('+NAMES[w]+') wins! 勝利')
-    :'Player '+(S.turn+1)+' ('+NAMES[S.turn]+') '+(isHuman(S.turn)?'- your turn 輪到你':'- AI thinking...');
-  statusEl.style.color=COLS[S.turn];
-  infoEl.textContent=S.p.map((p,i)=>'P'+(i+1)+': walls '+p.w+', path '+G.dist(S,i)).join('   |   ');
+  if(over){statusEl.textContent=resultText();statusEl.style.color='#fff';}
+  else{
+    statusEl.textContent=tag(S.turn)+(isHuman(S.turn)?' - your turn 輪到你':' - thinking...');
+    statusEl.style.color=COLS[S.turn];
+  }
+  infoEl.textContent=S.p.map((p,i)=>'P'+(i+1)+(isHuman(i)?'':'⚙')+': '+(p.done?'finished #'+(S.order.indexOf(i)+1):'walls '+p.w+', path '+G.dist(S,i))).join('   |   ');
 }
 function kick(){if(!raf)raf=requestAnimationFrame(loop);}
 function loop(){
@@ -146,25 +155,37 @@ function loop(){
 
 /* ---------- game flow ---------- */
 function note(t){noteEl.textContent=t;}
+function fillBots(n,val){
+  const sel=$('pbots');sel.innerHTML='';
+  for(let b=0;b<=n-1;b++){const o=document.createElement('option');o.value=b;o.textContent=b+' bot'+(b===1?'':'s')+' / '+(n-b)+' human'+(n-b===1?'':'s');sel.appendChild(o);}
+  sel.value=String(Math.max(0,Math.min(n-1,val)));
+}
 function newGame(){
   tok++;
   const n=+$('pplayers').value;
-  hotseat=$('pmode').value==='hot';
+  humans=n-(+$('pbots').value);
   aiLevel=+$('plevel').value;
   setupBoard(n);
-  S=G.newState();over=false;busy=false;hover=null;winFx=null;
+  S=G.newState();over=false;busy=false;hover=null;winFx=null;lastFin=0;
   pawnPx=S.p.map(p=>px(p.q,p.r).slice());
-  note(G.spec.name+' — '+n+' players. '+(hotseat?'Hot-seat: everyone plays on this device 同一部裝置輪流':'You are Player 1 (blue). Others are AI 你是 1 號(藍)'));
+  note(G.spec.name+' — '+n+' players: P1-P'+humans+' human'+(humans===1?'':'s (take turns on this device)')+(humans<n?', P'+(humans+1)+'-P'+n+' bots. The game continues until every human has finished.':'. No bots: the game ends when one player is left.')+' A finished player leaves the board.');
   kick();maybeAI();
 }
 function afterMove(passes){
-  over=G.winner(S)!==-1;
+  if(S.order.length>lastFin){
+    const who=S.order[S.order.length-1];
+    winFx={t:performance.now(),who};
+    note(tag(who)+' finished #'+S.order.length+'!');
+    setTimeout(()=>sfx('win'),150);
+    lastFin=S.order.length;
+  }
+  over=G.over(S,isHuman,humans<S.n);
   kick();
-  if(over){winFx={t:performance.now(),who:G.winner(S)};setTimeout(()=>sfx('win'),250);return;}
+  if(over)return;
   if(G.actions(S).length===0&&(passes||0)<S.n){
     const who=S.turn;
-    S=G.clone(S);S.turn=(S.turn+1)%S.n;
-    note('Player '+(who+1)+' has no legal move and is skipped 無法行動,跳過');
+    S=G.clone(S);S.turn=G.next(S,S.turn);
+    note(tag(who)+' has no legal move and is skipped 無法行動,跳過');
     afterMove((passes||0)+1);return;
   }
   maybeAI();
@@ -178,7 +199,7 @@ function maybeAI(){
     const a=G.ai(S,aiLevel);
     busy=false;
     if(a){S=G.apply(S,a);sfx(a.t==='w'?'wall':'move');}
-    else{S=G.clone(S);S.turn=(S.turn+1)%S.n;}
+    else{S=G.clone(S);S.turn=G.next(S,S.turn);}
     afterMove(0);
   },450);
 }
@@ -199,5 +220,7 @@ cv.addEventListener('click',e=>{
   afterMove(0);
 });
 $('pnew').onclick=newGame;
-['pplayers','pmode','plevel'].forEach(id=>{$(id).onchange=newGame;});
+$('pplayers').onchange=()=>{const n=+$('pplayers').value;fillBots(n,n-1);newGame();};
+['pbots','plevel'].forEach(id=>{$(id).onchange=newGame;});
+fillBots(+$('pplayers').value,+$('pplayers').value-1);
 newGame();

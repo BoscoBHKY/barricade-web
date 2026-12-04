@@ -12,7 +12,7 @@
 <div id="bar">
 <span id="pstatus"></span>
 <label>n-gon / players <select id="pplayers"><option value="3">3 (triangle)</option><option value="4">4 (rhombus)</option><option value="5">5 (pentagon)</option><option value="6">6 (hexagon)</option></select></label>
-<label>Mode <select id="pmode"><option value="ai">You vs AI</option><option value="hot">Hot-seat 輪流</option></select></label>
+<label>Bots 電腦 <select id="pbots"></select></label>
 <label>AI <select id="plevel"><option value="1">Easy</option><option value="2" selected>Medium</option></select></label>
 <button id="pnew">New game</button>
 <button id="pmute">SFX: ON</button>
@@ -23,12 +23,15 @@
 <details id="guide" open>
 <summary>Rules 規則</summary>
 <ul>
-<li>An n-gon board with n players, one per side. Boards are cut from a hex-cell lattice: triangle (45 cells), rhombus (49), pentagon (71), hexagon (61). n 邊形棋盤,n 位玩家各據一邊。</li>
-<li>Start in the middle of your side. Even n: reach the opposite side. Odd n (3, 5): reach the far corner zone (tinted in your colour). 偶數:到對邊;奇數:到對面頂點區域(以顏色標示)。</li>
+<li>An n-gon board with n players, one per side. Choose how many of them are bots (0 to n-1); the rest are humans who take turns on this device. Humans are P1, P2, ... and bots (marked with a gear) come after. 選擇電腦數量(0 到 n-1),其餘為真人,在同一部裝置輪流。</li>
+<li>Boards are cut from a hex-cell lattice: triangle (45 cells), rhombus (49), pentagon (71), hexagon (61). 棋盤由六角格網切出。</li>
+<li>Start in the middle of your side. Even n: reach the opposite side. Odd n (3, 5): reach the far corner zone (tinted in your colour). 偶數:到對邊;奇數:到對面頂點區域。</li>
+<li>When a player reaches the goal they finish with the next rank and leave the board; the others keep playing. 到達目標的玩家獲得名次並離開棋盤,其他人繼續。</li>
+<li>With at least one bot, the game continues until every human has finished (only bots remain), even if just one human is left. With no bots (all humans), the game ends when only one player is left, who comes last. 有電腦時,即使只剩一名真人,遊戲也繼續,直到所有真人都完成(只剩電腦)才結束;沒有電腦(全是真人)時,只剩一人就結束,該人為最後一名。</li>
 <li>Each turn: step to an adjacent cell or place a wall (blocks two cell edges meeting at one corner). Walls may never cut anyone off completely. 每回合走一步或放一道牆,牆不能把任何人完全封死。</li>
 <li>Jump over an adjacent pawn in a straight line; if blocked, step to a side cell next to it. 可直線跳過相鄰棋子,被擋則側跳。</li>
 <li>Walls each: 7 (triangle), 5 (rhombus), 4 (pentagon), 3 (hexagon). 每人牆數:7 / 5 / 4 / 3。</li>
-<li>The pentagon is irregular on this lattice, so its goal zones are sized to make start distances nearly equal (7 or 8 steps). Multi-player AI is a simple 1-ply heuristic. 五邊形在此格網上不規則,已調整目標區使起始距離接近;多人 AI 只看一步。</li>
+<li>The pentagon is irregular on this lattice, so its goal zones are sized to make start distances nearly equal. Bots use a simple 1-ply heuristic. 五邊形不規則,已調整目標區;電腦只看一步。</li>
 </ul>
 </details>
 <script src="polyengine.js"></script>
