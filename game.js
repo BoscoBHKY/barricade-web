@@ -129,6 +129,55 @@ function aiChoose(s,level){
   return best;
 }
 
+/* ---------- Monte Carlo win probability ---------- */
+function bestStep(s,i){
+  let best=null,bl=1e9;
+  for(const[x,y]of legalMoves(s,i)){
+    const p=bfs(s.walls,x,y,GOAL[i]);
+    const l=p?p.length:99;
+    if(l<bl){bl=l;best={t:'m',x,y};}
+  }
+  return best;
+}
+function playout(s0){
+  let s=s0;
+  for(let t=0;t<90;t++){
+    const w=winner(s);
+    if(w!==-1)return w;
+    const i=s.turn;
+    let a=null;
+    if(s.p[i].w>0&&Math.random()<0.2){
+      const op=bfs(s.walls,s.p[1-i].x,s.p[1-i].y,GOAL[1-i]);
+      const old=op.length-1;
+      for(let k=0;k<3&&!a;k++){
+        const c=op[Math.floor(Math.random()*Math.min(op.length,6))];
+        const w2={x:c[0]-(Math.random()<.5?1:0),y:c[1]-(Math.random()<.5?1:0),o:Math.random()<.5?'h':'v'};
+        if(wallLegal(s,w2)){
+          const n=apply(s,{t:'w',...w2});
+          if(dist(n,1-i)>old)a={t:'w',...w2};
+        }
+      }
+    }
+    if(!a)a=bestStep(s,i);
+    s=apply(s,a);
+  }
+  return dist(s,0)<=dist(s,1)?0:1;
+}
+function estimate(s,sims){
+  let w0=0;
+  for(let k=0;k<sims;k++)if(playout(s)===0)w0++;
+  return w0/sims;
+}
+function updateWinProb(){
+  const bar=document.getElementById('wpb'),txt=document.getElementById('wpt');
+  setTimeout(()=>{
+    const w=winner(S);
+    const p=w===0?1:w===1?0:estimate(S,80);
+    bar.style.width=(p*100).toFixed(0)+'%';
+    txt.textContent='Estimated win chance (you, 80 Monte Carlo playouts): '+(p*100).toFixed(0)+'%';
+  },30);
+}
+
 /* ---------- UI ---------- */
 const cv=document.getElementById('board'),ctx=cv.getContext('2d');
 const statusEl=document.getElementById('status'),infoEl=document.getElementById('info');
@@ -183,6 +232,7 @@ function aiTurn(){
     const a=aiChoose(S,lv);
     if(a)S=apply(S,a);
     over=winner(S)!==-1;busy=false;draw();
+    updateWinProb();
   },80);
 }
 
@@ -199,7 +249,8 @@ cv.addEventListener('click',e=>{
   S=apply(S,a);
   over=winner(S)!==-1;
   draw();
-  if(!over)aiTurn();
+  if(over)updateWinProb();else aiTurn();
 });
-document.getElementById('restart').onclick=()=>{S=newState();over=false;busy=false;draw();};
+document.getElementById('restart').onclick=()=>{S=newState();over=false;busy=false;draw();updateWinProb();};
 draw();
+updateWinProb();
