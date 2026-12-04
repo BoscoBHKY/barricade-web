@@ -1,12 +1,14 @@
 # Barricade Web
 
-**[▶ Play online / 線上遊玩](https://boscobhky.github.io/barricade-web/)** · **[Hex multiplayer 六角形多人版](https://boscobhky.github.io/barricade-web/hex.html)**
+**[▶ Play online / 線上遊玩](https://boscobhky.github.io/barricade-web/)** · **[Hex 2-4 players 六角形](https://boscobhky.github.io/barricade-web/hex.html)** · **[n-gon 3-6 players 多邊形](https://boscobhky.github.io/barricade-web/poly.html)**
 
 A Quoridor-style blockade board game that runs in the browser (no build step).
 
 ## Modes
 - **Square 9x9 (index.html):** vs AI (Easy / Hard / Expert), peer-to-peer online 2-player via manual WebRTC code exchange, hint button and move review, Monte Carlo win-probability bar (can be turned off), custom background image/video and music (files stay on your device).
-- **Hexagonal (hex.html):** 61-cell hex board, 2-4 players, hot-seat or vs AI. Walls block two cell edges meeting at a corner. Online play for hex is not implemented yet.
+- **Hexagonal (hex.html):** 61-cell hex board, 2-4 players, hot-seat or vs AI.
+- **n-gon (poly.html):** n players on an n-sided board, n = 3 (triangle), 4 (rhombus), 5 (pentagon), 6 (hexagon). Boards are cut from a hex-cell lattice, so the 4-gon is a rhombus rather than a square, and the pentagon is irregular (goal zones are sized so start distances are nearly equal). Hot-seat or vs AI.
+- Online play for the hex and n-gon modes is not implemented yet.
 
 ## Rules (square)
 - Each turn: move one step OR place a 2-cell wall (10 walls each).
