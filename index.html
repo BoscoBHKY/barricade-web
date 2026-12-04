@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Barricade Web</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<h1>Barricade</h1>
+<div id="bar">
+<span id="status"></span>
+<label>Mode <select id="mode"><option value="move">Move / Wall (auto)</option></select></label>
+<label>AI <select id="level"><option value="1">Easy</option><option value="2" selected>Hard</option></select></label>
+<button id="restart">Restart</button>
+</div>
+<canvas id="board" width="550" height="550"></canvas>
+<p id="info"></p>
+<p class="hint">Click a highlighted cell to move. Hover over the gap between cells to preview a wall, then click to place it. Reach the opposite row first. 你是藍色(下方),向上走。</p>
+<script src="game.js"></script>
+</body>
+</html>
