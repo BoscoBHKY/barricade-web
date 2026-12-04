@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -10,21 +10,21 @@
 <video id="bgvideo" muted loop playsinline autoplay></video>
 <audio id="bgm" loop></audio>
 <h1>Barricade</h1>
-<p><a href="hex.html">Hex multiplayer 六角形多人版 &rarr;</a></p>
+<p><a href="hex.html" data-i18n="nav_hex">Hex multiplayer &rarr;</a></p>
 <div id="bar">
 <span id="status"></span>
-<label>AI <select id="level"><option value="1">Easy</option><option value="2" selected>Hard</option><option value="3">Expert</option></select></label>
-<button id="restart">Restart</button>
-<button id="hintbtn">Hint 提示</button>
+<label><span data-i18n="ai">AI</span> <select id="level"><option value="1" data-i18n="easy">Easy</option><option value="2" selected data-i18n="hard">Hard</option><option value="3" data-i18n="expert">Expert</option></select></label>
+<button id="restart" data-i18n="restart">Restart</button>
+<button id="hintbtn" data-i18n="hint">Hint</button>
 <button id="mute">SFX: ON</button>
-<label><input type="checkbox" id="wptoggle" checked> Win bar</label>
+<label><input type="checkbox" id="wptoggle" checked> <span data-i18n="winbar">Win bar</span></label>
 </div>
 <div id="bar2">
-<label class="file">Background <input type="file" id="bgfile" accept="image/*,video/*"></label>
-<button id="bgreset">Reset BG</button>
-<label class="file">Music <input type="file" id="musicfile" accept="audio/*"></label>
+<label class="file"><span data-i18n="bg">Background</span> <input type="file" id="bgfile" accept="image/*,video/*"></label>
+<button id="bgreset" data-i18n="bgreset">Reset BG</button>
+<label class="file"><span data-i18n="music">Music</span> <input type="file" id="musicfile" accept="audio/*"></label>
 <button id="musicbtn">Music: OFF</button>
-<input type="range" id="musicvol" min="0" max="1" step="0.05" value="0.4" title="Music volume">
+<input type="range" id="musicvol" min="0" max="1" step="0.05" value="0.4" title="Music volume" data-i18n-title="vol">
 <span id="musicname"></span>
 </div>
 <div id="wpbox"><div id="wp"><div id="wpb"></div></div>
@@ -33,29 +33,30 @@
 <p id="info"></p>
 <p id="coach"></p>
 <details id="guide">
-<summary>Strategy guide 策略指南</summary>
+<summary data-i18n="g_sum">Strategy guide</summary>
 <ul>
-<li>Every turn compare shortest paths. If yours is shorter, just walk; if longer, think about a wall. 每回合比較雙方最短路徑,你較短就直接走,較長才考慮放牆。</li>
-<li>A wall is worth it only if it adds 2 or more steps to the opponent. 一道牆至少讓對手多走 2 步才划算。</li>
-<li>Keep 2-3 walls for the end game when the opponent is close to the goal. 留 2–3 道牆給終盤。</li>
-<li>Two walls end to end leave a gap; a vertical wall through it builds a long corridor. 兩道牆首尾相接會留縫,穿過縫的直牆可做出長走廊。</li>
-<li>Jumping over the opponent saves one step; do not leave empty space behind you. 跳過對手省 1 步,別讓對手跳過你。</li>
-<li>Use the Hint button (Expert-level search) and read the review after each move. 用提示按鈕,並看每步之後的評語。</li>
+<li data-i18n="g1">Every turn compare shortest paths. If yours is shorter, just walk; if longer, think about a wall.</li>
+<li data-i18n="g2">A wall is worth it only if it adds 2 or more steps to the opponent.</li>
+<li data-i18n="g3">Keep 2-3 walls for the end game when the opponent is close to the goal.</li>
+<li data-i18n="g4">Two walls end to end leave a gap; a vertical wall through it builds a long corridor.</li>
+<li data-i18n="g5">Jumping over the opponent saves one step; do not leave empty space behind you.</li>
+<li data-i18n="g6">Use the Hint button (Expert-level search) and read the review after each move.</li>
 </ul>
 </details>
 <details id="netpanel">
-<summary>Online 2-player 網路對戰 (peer-to-peer, no server)</summary>
+<summary data-i18n="n_sum">Online 2-player (peer-to-peer, no server)</summary>
 <ol>
-<li>Host: press <b>Host</b>, copy the code and send it to your friend.</li>
-<li>Friend: paste that code in the lower box, press <b>Join</b>, copy the reply code back to the host.</li>
-<li>Host: paste the reply in the lower box and press <b>Connect</b>.</li>
+<li data-i18n="n1">Host: press <b>Host</b>, copy the code and send it to your friend.</li>
+<li data-i18n="n2">Friend: paste that code in the lower box, press <b>Join</b>, copy the reply code back to the host.</li>
+<li data-i18n="n3">Host: paste the reply in the lower box and press <b>Connect</b>.</li>
 </ol>
-<textarea id="localcode" readonly placeholder="Your code appears here (click to select all)" onclick="this.select()"></textarea>
-<textarea id="remotecode" placeholder="Paste the other player's code here"></textarea>
-<div class="row"><button id="hostbtn">Host</button><button id="joinbtn">Join</button><button id="connectbtn">Connect</button><button id="leavebtn">Back to AI</button></div>
+<textarea id="localcode" readonly placeholder="Your code appears here (click to select all)" data-i18n-ph="ph_local" onclick="this.select()"></textarea>
+<textarea id="remotecode" placeholder="Paste the other player's code here" data-i18n-ph="ph_remote"></textarea>
+<div class="row"><button id="hostbtn" data-i18n="b_host">Host</button><button id="joinbtn" data-i18n="b_join">Join</button><button id="connectbtn" data-i18n="b_connect">Connect</button><button id="leavebtn" data-i18n="b_back">Back to AI</button></div>
 <div id="netstatus"></div>
 </details>
-<p class="hint">Click a highlighted cell to move. Hover over the gap between cells to preview a wall, then click to place it. Reach the opposite row first. 你是藍色(下方),向上走。 The bar shows your estimated win chance (Monte Carlo playouts, not an exact value). Background and music files stay on your device and are not uploaded.</p>
+<p class="hint" data-i18n="hint_p">Click a highlighted cell to move. Hover over the gap between cells to preview a wall, then click to place it. Reach the opposite row first. You are blue (bottom) and move upward. The bar shows your estimated win chance (Monte Carlo playouts, not an exact value). Background and music files stay on your device and are not uploaded.</p>
+<script src="i18n.js"></script>
 <script src="engine.js"></script>
 <script src="game.js"></script>
 </body>

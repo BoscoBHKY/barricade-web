@@ -1,36 +1,37 @@
 <!doctype html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hex Barricade 六角形版</title>
+<title data-i18n="t_hex">Hex Barricade</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<h1>Hex Barricade 六角形版</h1>
-<p><a href="index.html">&larr; Square game 正方形版</a> &nbsp;|&nbsp; <a href="poly.html">n-gon 3-6 players 多邊形版 &rarr;</a></p>
+<h1 data-i18n="t_hex">Hex Barricade</h1>
+<p><a href="index.html" data-i18n="nav_sq">&larr; Square game</a> &nbsp;|&nbsp; <a href="poly.html" data-i18n="nav_poly">n-gon 3-6 players &rarr;</a></p>
 <div id="bar">
 <span id="hstatus"></span>
-<label>Players <select id="hplayers"><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
-<label>Mode <select id="hmode"><option value="ai">You vs AI</option><option value="hot">Hot-seat 輪流</option></select></label>
-<label>AI <select id="hlevel"><option value="1">Easy</option><option value="2" selected>Medium</option></select></label>
-<button id="hnew">New game</button>
+<label><span data-i18n="players">Players</span> <select id="hplayers"><option value="2">2</option><option value="3">3</option><option value="4">4</option></select></label>
+<label><span data-i18n="mode">Mode</span> <select id="hmode"><option value="ai" data-i18n="m_ai">You vs AI</option><option value="hot" data-i18n="m_hot">Hot-seat</option></select></label>
+<label><span data-i18n="ai">AI</span> <select id="hlevel"><option value="1" data-i18n="easy">Easy</option><option value="2" selected data-i18n="medium">Medium</option></select></label>
+<button id="hnew" data-i18n="newgame">New game</button>
 <button id="hmute">SFX: ON</button>
 </div>
 <canvas id="hboard" width="560" height="520"></canvas>
 <p id="hinfo"></p>
 <p id="hnote" style="color:#ffd54a"></p>
 <details id="guide" open>
-<summary>Rules 規則</summary>
+<summary data-i18n="r_sum">Rules</summary>
 <ul>
-<li>Hexagonal board, 61 cells. Each player starts in the middle of one side and must reach the opposite side (tinted in their colour). 每人從一邊中間出發,先到達對邊(以顏色標示)者勝。</li>
-<li>Each turn: move to an adjacent cell, or place a wall. A wall blocks two cell edges meeting at one corner. 每回合走一步或放一道牆(擋住交於同一頂點的兩條邊)。</li>
-<li>Jump over an adjacent pawn in a straight line; if blocked, step to a side cell next to it. 可直線跳過相鄰棋子,被擋則可斜跳到其旁邊的格子。</li>
-<li>A wall may never cut anyone off completely. 牆不能把任何人完全封死。</li>
-<li>Walls: 10 each (2 players), 7 (3 players), 5 (4 players). Hover between cells to preview a wall (white = legal, red = illegal). 滑鼠移到格子之間可預覽牆。</li>
-<li>Multi-player AI is a simple 1-ply heuristic (no Monte Carlo), so it is fast but not strong. 多人 AI 只看一步,速度快但不算強。</li>
+<li data-i18n="h1">Hexagonal board, 61 cells. Each player starts in the middle of one side and must reach the opposite side (tinted in their colour).</li>
+<li data-i18n="h2">Each turn: move to an adjacent cell, or place a wall. A wall blocks two cell edges meeting at one corner.</li>
+<li data-i18n="h3">Jump over an adjacent pawn in a straight line; if blocked, step to a side cell next to it.</li>
+<li data-i18n="h4">A wall may never cut anyone off completely.</li>
+<li data-i18n="h5">Walls: 10 each (2 players), 7 (3 players), 5 (4 players). Hover between cells to preview a wall (white = legal, red = illegal).</li>
+<li data-i18n="h6">Multi-player AI is a simple 1-ply heuristic (no Monte Carlo), so it is fast but not strong.</li>
 </ul>
 </details>
+<script src="i18n.js"></script>
 <script src="hexengine.js"></script>
 <script src="hex.js"></script>
 </body>
