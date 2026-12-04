@@ -20,4 +20,8 @@ A Quoridor-style blockade board game that runs in the browser (no build step).
 Open `index.html` in a browser (online play and Web Workers need a web server, e.g. `python -m http.server`).
 
 ## License
-MIT
+Copyright (C) 2026 Bosco Hung Ka Yiu
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed WITHOUT ANY WARRANTY. See the [LICENSE](LICENSE) file for the full text (SPDX: `AGPL-3.0-or-later`).
+
+Versions published before this change (commits up to `be21d0f`) were released under the MIT License; copies obtained under MIT remain under MIT.
