@@ -8,19 +8,40 @@
 </head>
 <body>
 <video id="bgvideo" muted loop playsinline autoplay></video>
+<audio id="bgm" loop></audio>
 <h1>Barricade</h1>
 <div id="bar">
 <span id="status"></span>
 <label>AI <select id="level"><option value="1">Easy</option><option value="2" selected>Hard</option><option value="3">Expert</option></select></label>
 <button id="restart">Restart</button>
-<button id="mute">Sound: ON</button>
+<button id="hintbtn">Hint 提示</button>
+<button id="mute">SFX: ON</button>
+<label><input type="checkbox" id="wptoggle" checked> Win bar</label>
+</div>
+<div id="bar2">
 <label class="file">Background <input type="file" id="bgfile" accept="image/*,video/*"></label>
 <button id="bgreset">Reset BG</button>
+<label class="file">Music <input type="file" id="musicfile" accept="audio/*"></label>
+<button id="musicbtn">Music: OFF</button>
+<input type="range" id="musicvol" min="0" max="1" step="0.05" value="0.4" title="Music volume">
+<span id="musicname"></span>
 </div>
 <div id="wpbox"><div id="wp"><div id="wpb"></div></div>
 <div id="wpt"></div></div>
 <canvas id="board" width="550" height="550"></canvas>
 <p id="info"></p>
+<p id="coach"></p>
+<details id="guide">
+<summary>Strategy guide 策略指南</summary>
+<ul>
+<li>Every turn compare shortest paths. If yours is shorter, just walk; if longer, think about a wall. 每回合比較雙方最短路徑,你較短就直接走,較長才考慮放牆。</li>
+<li>A wall is worth it only if it adds 2 or more steps to the opponent. 一道牆至少讓對手多走 2 步才划算。</li>
+<li>Keep 2-3 walls for the end game when the opponent is close to the goal. 留 2–3 道牆給終盤。</li>
+<li>Two walls end to end leave a gap; a vertical wall through it builds a long corridor. 兩道牆首尾相接會留縫,穿過縫的直牆可做出長走廊。</li>
+<li>Jumping over the opponent saves one step; do not leave empty space behind you. 跳過對手省 1 步,別讓對手跳過你。</li>
+<li>Use the Hint button (Expert-level search) and read the review after each move. 用提示按鈕,並看每步之後的評語。</li>
+</ul>
+</details>
 <details id="netpanel">
 <summary>Online 2-player 網路對戰 (peer-to-peer, no server)</summary>
 <ol>
@@ -33,7 +54,7 @@
 <div class="row"><button id="hostbtn">Host</button><button id="joinbtn">Join</button><button id="connectbtn">Connect</button><button id="leavebtn">Back to AI</button></div>
 <div id="netstatus"></div>
 </details>
-<p class="hint">Click a highlighted cell to move. Hover over the gap between cells to preview a wall, then click to place it. Reach the opposite row first. 你是藍色(下方),向上走。 The bar shows your estimated win chance (Monte Carlo playouts, not an exact value). Background files stay on your device and are not uploaded.</p>
+<p class="hint">Click a highlighted cell to move. Hover over the gap between cells to preview a wall, then click to place it. Reach the opposite row first. 你是藍色(下方),向上走。 The bar shows your estimated win chance (Monte Carlo playouts, not an exact value). Background and music files stay on your device and are not uploaded.</p>
 <script src="engine.js"></script>
 <script src="game.js"></script>
 </body>

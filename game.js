@@ -2,8 +2,8 @@
 const $=id=>document.getElementById(id);
 const cv=$('board'),ctx=cv.getContext('2d');
 const statusEl=$('status'),infoEl=$('info'),wpBox=$('wpbox'),wpBar=$('wpb'),wpTxt=$('wpt');
-const muteBtn=$('mute'),levelSel=$('level');
-let S=newState(),hover=null,over=false,busy=false;
+const muteBtn=$('mute'),levelSel=$('level'),coachEl=$('coach'),hintBtn=$('hintbtn'),wpToggle=$('wptoggle');
+let S=newState(),hover=null,over=false,busy=false,hintAct=null;
 let mode='ai',me=0;   // mode: 'ai' | 'net'. me: my player index (host=0, guest=1)
 
 /* Board is always drawn so that "me" is the blue pawn at the bottom. Guest view = 180 degree rotation. */
@@ -11,22 +11,37 @@ const rot=()=>mode==='net'&&me===1;
 const vc=(x,y)=>rot()?[8-x,8-y]:[x,y];
 const vw=w=>rot()?{x:7-w.x,y:7-w.y,o:w.o}:w;   // involution: converts both ways
 
-/* ---------- Workers: win probability + Expert AI ---------- */
-let wpWorker=null,aiWorker=null,reqId=0,aiId=0,pendingAi=null;
+/* ---------- Workers: win probability + Expert AI + hints ---------- */
+let wpWorker=null,aiWorker=null,reqId=0,aiId=0,hintId=0,pendingAi=null,pendingHint=null;
 try{
   wpWorker=new Worker('worker.js');
   wpWorker.onmessage=e=>{if(e.data.type==='wp'&&e.data.id===reqId)showProb(e.data.p,e.data.sims);};
   wpWorker.onerror=()=>{wpWorker=null;};
   aiWorker=new Worker('worker.js');
   aiWorker.onmessage=e=>{
-    if(e.data.type==='ai'&&e.data.id===aiId&&pendingAi){const f=pendingAi;pendingAi=null;f(e.data.a);}
+    const d=e.data;
+    if(d.type==='ai'&&d.id===aiId&&pendingAi){const f=pendingAi;pendingAi=null;f(d.a);}
+    else if(d.type==='hint'&&d.id===hintId&&pendingHint){const f=pendingHint;pendingHint=null;f(d.a);}
   };
   aiWorker.onerror=()=>{
     aiWorker=null;
     if(pendingAi){const f=pendingAi;pendingAi=null;f(aiExpert(S,500));}
+    if(pendingHint){const f=pendingHint;pendingHint=null;f(aiExpert(S,500));}
   };
 }catch(err){wpWorker=null;aiWorker=null;}
 
+/* ---------- Win-probability bar (can be switched off to save CPU) ---------- */
+let wpOn=true;
+try{wpOn=localStorage.getItem('wpOn')!=='0';}catch(e){}
+wpToggle.checked=wpOn;
+const applyWp=()=>{wpBox.style.display=(wpOn&&mode==='ai')?'':'none';};
+wpToggle.onchange=()=>{
+  wpOn=wpToggle.checked;
+  try{localStorage.setItem('wpOn',wpOn?'1':'0');}catch(e){}
+  applyWp();
+  if(wpOn)updateWinProb();
+};
+applyWp();
 function showProb(p,sims){
   wpBar.style.width=(p*100).toFixed(0)+'%';
   if(sims===0){wpTxt.textContent='Game over: '+(p*100).toFixed(0)+'%';return;}
@@ -34,7 +49,7 @@ function showProb(p,sims){
   wpTxt.textContent='Estimated win chance (you): '+(p*100).toFixed(0)+'% ± '+moe.toFixed(0)+' (95%, '+sims+' Monte Carlo playouts)';
 }
 function updateWinProb(){
-  if(mode!=='ai')return;
+  if(mode!=='ai'||!wpOn)return;
   const w=winner(S);
   if(w!==-1){showProb(w===0?1:0,0);return;}
   const id=++reqId;
@@ -43,7 +58,7 @@ function updateWinProb(){
   else setTimeout(()=>{if(id===reqId)showProb(estimate(S,80),80);},30);
 }
 
-/* ---------- Sound (synthesized with Web Audio, no files) ---------- */
+/* ---------- Sound effects (synthesized with Web Audio, no files) ---------- */
 let actx=null,muted=false;
 try{muted=localStorage.getItem('muted')==='1';}catch(e){}
 function audio(){
@@ -72,7 +87,7 @@ const SFX={
   lose:()=>[392,330,262,196].forEach((f,i)=>tone(f,.22,'triangle',.15,i*.14))
 };
 const sfx=n=>{if(SFX[n])SFX[n]();};
-function muteLabel(){muteBtn.textContent=muted?'Sound: OFF':'Sound: ON';}
+function muteLabel(){muteBtn.textContent=muted?'SFX: OFF':'SFX: ON';}
 muteBtn.onclick=()=>{
   muted=!muted;
   try{localStorage.setItem('muted',muted?'1':'0');}catch(e){}
@@ -80,6 +95,69 @@ muteBtn.onclick=()=>{
   if(!muted)sfx('move');
 };
 muteLabel();
+
+/* ---------- Background music (your own audio file, stays on this device) ---------- */
+const bgm=$('bgm'),musicInput=$('musicfile'),musicBtn=$('musicbtn'),musicVol=$('musicvol'),musicName=$('musicname');
+let musicUrl=null;
+function setMusicBtn(){musicBtn.textContent=(musicUrl&&!bgm.paused)?'Music: ON':'Music: OFF';}
+musicInput.onchange=()=>{
+  const f=musicInput.files&&musicInput.files[0];
+  if(!f)return;
+  if(!f.type.startsWith('audio/')){alert('Please choose an audio file 請選擇音樂檔');musicInput.value='';return;}
+  if(f.size>100*1024*1024){alert('File too large (max 100 MB) 檔案太大');musicInput.value='';return;}
+  if(musicUrl)URL.revokeObjectURL(musicUrl);
+  musicUrl=URL.createObjectURL(f);
+  bgm.src=musicUrl;bgm.loop=true;bgm.volume=+musicVol.value;
+  musicName.textContent=f.name;
+  const p=bgm.play();
+  if(p&&p.then)p.then(setMusicBtn,()=>{musicBtn.textContent='Music: OFF';});
+  else setMusicBtn();
+};
+musicBtn.onclick=()=>{
+  if(!musicUrl)return;
+  if(bgm.paused){const p=bgm.play();if(p&&p.catch)p.catch(()=>{});musicBtn.textContent='Music: ON';}
+  else{bgm.pause();musicBtn.textContent='Music: OFF';}
+};
+musicVol.oninput=()=>{bgm.volume=+musicVol.value;};
+
+/* ---------- Coaching: hints and move review ---------- */
+function describe(a){
+  const col=a.x+1,row=9-a.y;
+  return a.t==='m'?'move to column '+col+', row '+row:'place a '+(a.o==='h'?'horizontal':'vertical')+' wall';
+}
+function explain(a){
+  const dm0=dist(S,me),do0=dist(S,1-me),n=apply(S,a),dm=dist(n,me),dop=dist(n,1-me);
+  let t='Suggested 建議: '+describe(a)+'. Your path 你的路徑 '+dm0+' → '+dm+', opponent 對手 '+do0+' → '+dop+'.';
+  if(a.t==='m'&&dm0-dm>=2)t+=' (a jump 跳躍!)';
+  return t;
+}
+function review(a){
+  const dm0=dist(S,me),do0=dist(S,1-me),n=apply(S,a),dm=dist(n,me),dop=dist(n,1-me);
+  let t='Last move 上一步: your path '+dm0+' → '+dm+', opponent '+do0+' → '+dop+'. ';
+  if(a.t==='m'){
+    if(dm0-dm>=2)t+='Nice jump! 跳躍省了一步。';
+    else if(dm0-dm<=0)t+='This step did not shorten your path (detour) 這步沒有縮短路徑。';
+  }else{
+    const g=dop-do0;
+    if(g>=3)t+='Strong wall! 好牆,對手多走 '+g+' 步。';
+    else if(g<=1)t+='Weak wall: only +'+g+' step. Save walls for later 這道牆效果小,留到後面用。';
+  }
+  return t;
+}
+function requestHint(){
+  if(mode!=='ai'||over||busy||S.turn!==me)return;
+  const id=++hintId;
+  coachEl.textContent='Thinking... 思考中';
+  const done=a=>{
+    if(id!==hintId)return;
+    hintAct=a;
+    coachEl.textContent=a?explain(a):'No suggestion available.';
+    kick();
+  };
+  if(aiWorker){pendingHint=done;aiWorker.postMessage({type:'hint',id,s:S,ms:800});}
+  else setTimeout(()=>done(aiExpert(S,500)),30);
+}
+hintBtn.onclick=requestHint;
 
 /* ---------- Animation ---------- */
 const cc=(x,y)=>{const[vx,vy]=vc(x,y);return [M+vx*PITCH+CELL/2,M+vy*PITCH+CELL/2];};
@@ -161,6 +239,13 @@ function draw(){
     const c=vw(hover);
     drawWall(hover,wallLegal(S,{x:c.x,y:c.y,o:c.o})?'rgba(255,255,255,.6)':'rgba(255,60,60,.6)',1);
   }
+  if(hintAct&&myTurn){
+    if(hintAct.t==='m'){
+      const[vx,vy]=vc(hintAct.x,hintAct.y);
+      ctx.save();ctx.strokeStyle='#ffd54a';ctx.lineWidth=4;
+      ctx.strokeRect(M+vx*PITCH+2,M+vy*PITCH+2,CELL-4,CELL-4);ctx.restore();
+    }else drawWall(vw(hintAct),'rgba(255,213,74,.9)',1);
+  }
   S.p.forEach((p,i)=>{
     const[px,py]=pawnPx[i];
     ctx.fillStyle='rgba(0,0,0,.35)';
@@ -192,6 +277,7 @@ function draw(){
 /* ---------- Game flow ---------- */
 function doAction(a){
   S=apply(S,a);
+  hintAct=null;hintId++;pendingHint=null;
   if(a.t==='w')noteWall(a);
   sfx(a.t==='w'?'wall':'move');
   over=winner(S)!==-1;
@@ -199,8 +285,9 @@ function doAction(a){
   if(over)finishCheck();
 }
 function resetGame(){
-  S=newState();over=false;busy=false;hover=null;
-  aiId++;pendingAi=null;
+  S=newState();over=false;busy=false;hover=null;hintAct=null;
+  aiId++;hintId++;pendingAi=null;pendingHint=null;
+  coachEl.textContent='';
   pawnPx=S.p.map(p=>cc(p.x,p.y));
   wallBorn.clear();winFx=null;
   kick();updateWinProb();
@@ -242,6 +329,7 @@ cv.addEventListener('click',e=>{
     a={t:'w',x:w.x,y:w.y,o:w.o};
     if(S.p[me].w<=0||!wallLegal(S,a)){sfx('bad');hover=v;draw();return;}
   }
+  if(mode==='ai')coachEl.textContent=review(a);
   doAction(a);
   if(mode==='net')sendNet(a);
   else if(over)updateWinProb();
@@ -284,14 +372,15 @@ function bindChannel(ch){
 }
 function startNet(){
   mode='net';me=role==='host'?0:1;
-  levelSel.disabled=true;wpBox.style.display='none';
+  levelSel.disabled=true;hintBtn.disabled=true;applyWp();
   resetGame();
+  coachEl.textContent='Hints are off in online games 網路對戰不提供提示';
   setNet('Connected 已連線! Host (blue, moves first) / Guest (board rotated so you are always at the bottom).');
 }
 function leaveNet(){
   closeNet();
   mode='ai';me=0;role=null;
-  levelSel.disabled=false;wpBox.style.display='';
+  levelSel.disabled=false;hintBtn.disabled=false;applyWp();
   localCode.value='';remoteCode.value='';
   setNet('');
   resetGame();
